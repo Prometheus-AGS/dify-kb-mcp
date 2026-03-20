@@ -1,0 +1,22 @@
+# dify-kb-mcp configuration
+# Copy this file to config.toml and fill in your values.
+# The API key can also be set via the DIFY_API_KEY environment variable.
+
+[dify]
+# Base URL of your Dify instance (no trailing slash)
+base_url = "https://dify-pro.example.com"
+# Dataset API key — starts with "dataset-"
+api_key  = "dataset-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+# Add one [[knowledge_bases]] block for each dataset you want to expose.
+# The "name" is what you pass to the MCP tools as kb_name.
+
+[[knowledge_bases]]
+name        = "OpenAI Conversations"
+dataset_id  = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+description = "Exported ChatGPT conversation history including voice transcripts"
+
+# [[knowledge_bases]]
+# name        = "Company Docs"
+# dataset_id  = "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy"
+# description = "Internal engineering and product documentation"

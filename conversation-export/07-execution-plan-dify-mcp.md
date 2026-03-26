@@ -1,4 +1,4 @@
-# OpenClaw Vision — Part 7: Execution Plan, dify-kb-mcp & Knowledge Infrastructure
+# Prometheus Platform Vision — Part 7: Execution Plan, dify-kb-mcp & Knowledge Infrastructure
 ## Session: 2026-03-26 | Source: Claude Project — travisjames.ai
 
 ---
@@ -47,7 +47,7 @@ dify-pro.prometheusags.ai
 
 KBs to create in Dify:
   openai-conversations     EXISTING — ChatGPT research corpus
-  vision-and-strategy      NEW — OpenClaw vision, brand OS, mission
+  vision-and-strategy      NEW — Prometheus platform vision, brand OS, mission
   architecture-and-technical NEW — Flint stack, UAR, digital twin arch
   content-pipeline         NEW — Articles, drafts, audience feedback
   build-log                NEW — Decisions, session exports, sprint logs
@@ -81,7 +81,7 @@ Long term (when ATAgent PDS client built):
 **This conversation's export:** 7 thematic documents covering:
 1. Flint Platform Architecture (pgforge, Flint Gate, Kratos)
 2. Flint Realtime (6 channel types including WebRTC + AI Voice)
-3. OpenClaw Decentralized Swarm (LiveKit, CRDT, gossip, swarm routing)
+3. Prometheus Decentralized Execution Layer (LiveKit, CRDT, gossip, swarm routing)
 4. ATAgent Protocol, DIDs, VCs, Kaia (commerce + social graph)
 5. Digital Twins & Human Wisdom Scaling (fidelity, escalation, compounding)
 6. Mission Alignment (travisjames.ai, KnowMe, Prometheus AGS)
@@ -121,7 +121,7 @@ Publishing pipeline:
    for voice consistency, then open LinkedIn and publish it"
 
 Research ingestion:
-  "Browse this paper, extract insights relevant to OpenClaw protocol,
+  "Browse this paper, extract insights relevant to the Prometheus ATAgent protocol,
    add to architecture-and-technical KB with metadata"
 
 Build coordination:

@@ -1,16 +1,28 @@
-# OpenClaw Vision — Part 3: OpenClaw — Decentralized AI Execution Network
+# Prometheus Platform Vision — Part 3: Decentralized AI Execution Network
 ## Session: 2026-03-26 | Source: Claude Project — travisjames.ai
+## ⚠️ CORRECTION: "OpenClaw" in this doc = Travis's platform (not the external OpenClaw project)
 
 ---
 
-## What OpenClaw Is
+## NOTE: Naming Correction
+
+This document was originally titled "OpenClaw" but that name belongs to an external
+decentralized AI execution project that Travis's platform can interoperate with.
+The architecture described here IS Travis's platform — owned by Prometheus AGS,
+built on the Flint stack. The final product name for this layer is TBD.
+Travis's platform can federate with actual Prometheus platform nodes.
+
+---
+
+## What Travis's Decentralized Execution Platform Is
 
 ```
-Supabase:  centralized DB + bolted-on AI
-Flint:     centralized AI-native backend
-OpenClaw:  decentralized AI execution network
-            where every node IS a full Flint stack
-            that federates with every other node
+Supabase:           centralized DB + bolted-on AI
+Flint (centralized): AI-native backend, single node
+[Travis's Platform]: decentralized AI execution network
+                     where every node IS a full Flint stack
+                     that federates with every other node
+                     (can also federate with Prometheus platform nodes)
 ```
 
 **Three layers:**
@@ -25,9 +37,9 @@ OpenClaw:  decentralized AI execution network
 LiveKit separates room topology (who's connected, what tracks exist) from media routing.
 Its agent framework is designed for AI participant models.
 
-**OpenClaw node struct:**
+**Prometheus platform node struct:**
 ```rust
-pub struct OpenClawNode {
+pub struct PrometheusPlatformNode {
     pub did: DidDocument,                    // W3C DID — this node's identity
     pub signing_key: Ed25519SigningKey,
     pub lk_client: Arc<LiveKitClient>,
@@ -45,7 +57,7 @@ pub struct OpenClawNode {
 
 ## Agent-to-Agent (A2A) Protocol
 
-When two OpenClaw agents are in the same LiveKit room or connected peer-to-peer,
+When two Prometheus Platform agents are in the same LiveKit room or connected peer-to-peer,
 they speak a structured A2A protocol over data channels:
 
 **Message types:**
@@ -104,7 +116,7 @@ the swarm, results are aggregated back without any human present.
 
 ---
 
-## OpenClaw Deployment Topology
+## Prometheus Platform Deployment Topology
 
 ```
 NODE A (24GB GPU, local workstation)    NODE B (8GB, cloud VPS)

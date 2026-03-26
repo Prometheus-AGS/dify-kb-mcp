@@ -1,4 +1,4 @@
-# OpenClaw Vision — Part 6: Mission Alignment — travisjames.ai, KnowMe & Prometheus AGS
+# Prometheus Platform Vision — Part 6: Mission Alignment — travisjames.ai, KnowMe & Prometheus AGS
 ## Session: 2026-03-26 | Source: Claude Project — travisjames.ai
 
 ---
@@ -79,7 +79,7 @@ The audience watching is watching a legitimate digital twin be built in public.
 >  It feels like having a team for the first time."
 
 **Stack:** Flutter (mobile) + Tauri (desktop) + gen_ui_core (shared Rust) — the hybrid
-mobile architecture where each device IS a lightweight OpenClaw node.
+mobile architecture where each device IS a lightweight Prometheus platform node.
 
 ---
 
@@ -91,11 +91,11 @@ mobile architecture where each device IS a lightweight OpenClaw node.
 |---|---|
 | Enterprise-grade | pgforge + Flint Gate + Kratos — production Rust, RLS fabric, zero-trust |
 | AI architecture | UAR + PMPO + Surreal Memory — governed, auditable substrate |
-| Agent orchestration | OpenClaw node network — LiveKit, CRDT, A2A, swarm routing |
+| Agent orchestration | Prometheus decentralized execution network — LiveKit, CRDT, A2A, swarm routing |
 | Sovereign deployment | Single binary, customer owns data/keys/DIDs/twin knowledge |
 
 **The enterprise conversation:**
-> "We will deploy an OpenClaw node in your infrastructure.
+> "We will deploy a Prometheus platform node in your infrastructure.
 >  Your employees get legitimate digital twins of their expertise.
 >  Your institutional knowledge stops walking out the door.
 >  Your agents are Kaia-certified — auditable, insurable, compliant.
@@ -118,7 +118,7 @@ KnowMe, LLC        DELIVERS it to individuals
 Prometheus AGS     DEPLOYS it at enterprise scale
                    "Your organization's collective wisdom, certified"
 
-OpenClaw / Flint   THE RAILS ALL THREE RUN ON
+[Prometheus Platform]  THE RAILS ALL THREE RUN ON
 
 Kaia               THE TRUST LAYER ACROSS ALL THREE
                    Makes KnowMe twins legitimate

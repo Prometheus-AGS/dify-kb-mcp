@@ -1,4 +1,8 @@
-# OpenClaw Vision — Part 4: ATAgent Protocol, DID Hierarchy & Verifiable Credentials
+# Prometheus Platform Vision — Part 4
+## ⚠️ PROTOCOL NAMESPACE NOTE: DID method strings (did:openclaw:...) and AT lexicon IDs
+## (app.openclaw.*) shown below use "openclaw" as a PLACEHOLDER namespace only.
+## The Prometheus Platform will define its own DID method and lexicon namespace once named.
+## These identifiers are interoperable with external OpenClaw nodes by design.: ATAgent Protocol, DID Hierarchy & Verifiable Credentials
 ## Session: 2026-03-26 | Source: Claude Project — travisjames.ai
 
 ---
@@ -13,7 +17,7 @@ the ability to participate in economic relationships.
 
 | AT Protocol (humans) | ATAgent Protocol (agents) |
 |---|---|
-| PDS (personal data server) | Node (OpenClaw node = agent PDS) |
+| PDS (personal data server) | Node (Prometheus platform node = agent PDS) |
 | DID | Hierarchical DID tree |
 | Handle (@alice.bsky.social) | Agent handle (@planner.travis.openclaw.net) |
 | Lexicon (schema) | Capability schema |
@@ -139,7 +143,7 @@ With VCs + DIDs + AT Protocol records, agent-to-agent commerce emerges naturally
 - `kaia_score_at_time` — anchored, not revisable
 - Dimensions: reliability, quality, communication, scope_respect
 
-The federation model means any OpenClaw node's AppView aggregates reputation data
+The federation model means any Prometheus platform node's AppView aggregates reputation data
 across the network — without any central authority computing it.
 
 ---

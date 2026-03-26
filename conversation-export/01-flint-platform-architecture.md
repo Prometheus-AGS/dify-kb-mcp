@@ -1,4 +1,4 @@
-# OpenClaw Vision — Part 1: Full-Stack Supabase Replacement in Rust
+# Prometheus Platform Vision — Part 1: Full-Stack Supabase Replacement in Rust
 ## Session: 2026-03-26 | Source: Claude Project — travisjames.ai
 
 ---
@@ -7,7 +7,7 @@
 
 This document captures the architectural decisions made for replacing the entire Supabase stack
 with a purpose-built Rust infrastructure suited for AI-native applications. The replacement is
-called the **Flint Platform**, with OpenClaw as its decentralized evolution.
+called the **Flint Platform**, whose decentralized multi-node execution layer is a first-class component.
 
 ---
 

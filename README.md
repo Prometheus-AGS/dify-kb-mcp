@@ -1,87 +1,159 @@
 # dify-kb-mcp
 
-An MCP (Model Context Protocol) server that exposes one or more **Dify knowledge bases** as tools any MCP-compatible AI client can call — Claude Desktop, Cursor, VS Code Copilot, and others.
+Rust MCP server for reading and writing [Dify](https://dify.ai) knowledge bases.
+Exposes 6 tools over **stdio** (Claude Desktop, Claude Code) or **Streamable HTTP**
+(Claude Cowork, remote MCP clients, any HTTP-capable tool).
 
 ## Tools
 
-| Tool | Description |
-|---|---|
-| `dify_list_knowledge_bases` | List all configured KBs with live metadata (document count, word count). Call this first. |
-| `dify_search` | Semantic or keyword search across one or all KBs. Returns ranked results with scores. |
-| `dify_list_documents` | Paginate and filter documents inside a KB. |
-| `dify_get_document_segments` | Read the raw text chunks of a specific document. |
+| Tool | Type | Description |
+|------|------|-------------|
+| `dify_list_knowledge_bases` | Read | List all configured KBs with metadata |
+| `dify_search` | Read | Semantic or keyword search across one or all KBs |
+| `dify_list_documents` | Read | Browse documents in a KB with pagination |
+| `dify_get_document_segments` | Read | Read full chunks of a specific document |
+| `dify_add_document` | **Write** | Ingest new text into a KB (conversations, logs, drafts) |
+| `dify_add_segment` | **Write** | Append a chunk to an existing document |
 
-## Quick start
+---
 
-### 1. Configure
-
-```bash
-cp config.toml.example config.toml
-```
-
-Edit `config.toml` — set your Dify instance URL, Dataset API key, and at least one `[[knowledge_bases]]` entry with the dataset UUID from Dify's Knowledge Base settings.
-
-The API key and base URL can also be supplied via environment variables (useful for Docker/CI):
-
-```
-DIFY_API_KEY=dataset-xxxx
-DIFY_BASE_URL=https://dify-pro.example.com
-```
-
-### 2. Run
+## Installation
 
 ```bash
-./dify-kb-mcp          # reads ./config.toml by default
-# or
-DIFY_KB_MCP_CONFIG=/path/to/custom.toml ./dify-kb-mcp
+git clone https://github.com/prometheus-ags/dify-kb-mcp
+cd dify-kb-mcp
+cargo build --release
+# Binary at: ./target/release/dify-kb-mcp
 ```
 
-The server communicates over **stdio** and produces no output on stdout (stdout is reserved for the MCP wire protocol). Startup and error messages go to stderr.
+---
 
-## Adding to Claude Desktop
+## Configuration
 
-Add the following to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
+Copy `config.toml.example` to `config.toml` and fill in your values:
+
+```toml
+[dify]
+base_url = "https://dify-pro.prometheusags.ai"
+api_key  = "dataset-xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+[[knowledge_bases]]
+name        = "vision-and-strategy"
+dataset_id  = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+description = "OpenClaw vision, brand OS, product strategy"
+
+[[knowledge_bases]]
+name        = "architecture-and-technical"
+dataset_id  = "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy"
+description = "Flint stack, UAR, digital twin architecture, research corpus"
+
+[[knowledge_bases]]
+name        = "content-pipeline"
+dataset_id  = "zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz"
+description = "Published articles, drafts, audience feedback"
+
+[[knowledge_bases]]
+name        = "build-log"
+dataset_id  = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+description = "Decisions, experiment results, session exports"
+```
+
+The API key can also be set via environment variable (overrides config.toml):
+
+```bash
+export DIFY_API_KEY="dataset-xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+export DIFY_BASE_URL="https://dify-pro.prometheusags.ai"
+```
+
+---
+
+## Usage
+
+### stdio mode (Claude Desktop / Claude Code)
+
+```bash
+./target/release/dify-kb-mcp
+```
+
+Add to Claude Desktop `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "dify-kb": {
-      "command": "/path/to/kb_mcp_server/dify-kb-mcp",
+      "command": "/path/to/dify-kb-mcp",
+      "args": [],
       "env": {
-        "DIFY_KB_MCP_CONFIG": "/path/to/kb_mcp_server/config.toml"
+        "DIFY_API_KEY": "dataset-xxxx",
+        "DIFY_KB_MCP_CONFIG": "/path/to/config.toml"
       }
     }
   }
 }
 ```
 
-Restart Claude Desktop. The four `dify_*` tools will appear in the tool list.
+Add to Claude Code `~/.claude.json` under `mcpServers`:
 
-## Build from source
+```json
+{
+  "dify-kb": {
+    "command": "/path/to/dify-kb-mcp",
+    "args": [],
+    "env": {
+      "DIFY_API_KEY": "dataset-xxxx"
+    }
+  }
+}
+```
 
-Requires Rust 1.75+ and Cargo.
+### HTTP mode (Claude Cowork / remote clients)
 
 ```bash
-cargo build --release
-# binary: target/release/dify-kb-mcp
+# Default: 127.0.0.1:3456
+./target/release/dify-kb-mcp --http
+
+# Custom host/port
+./target/release/dify-kb-mcp --http --host 0.0.0.0 --port 8080
+
+# Via env vars
+DIFY_MCP_HOST=0.0.0.0 DIFY_MCP_PORT=8080 ./target/release/dify-kb-mcp --http
 ```
 
-## Configuration reference
+Endpoints:
+- `POST /mcp` — Streamable HTTP MCP (initialize, tool calls, etc.)
+- `GET  /mcp` — SSE stream for server-initiated messages (stateful mode)
+- `DELETE /mcp` — Terminate session
+- `GET  /health` — Health check (returns `ok`)
 
-```toml
-[dify]
-base_url = "https://dify-pro.example.com"   # no trailing slash
-api_key  = "dataset-..."                    # Dify Dataset API key
+Configure Claude Cowork to point at `http://localhost:3456/mcp`.
 
-[[knowledge_bases]]
-name        = "My KB"                            # used as kb_name in tool calls
-dataset_id  = "xxxxxxxx-xxxx-xxxx-xxxx-..."      # Dify dataset UUID
-description = "Optional human-readable summary"  # shown by dify_list_knowledge_bases
+---
 
-# Repeat [[knowledge_bases]] for each additional dataset.
+## Ingesting a conversation export
+
+```bash
+# Export a Claude Project conversation as markdown, then ingest it:
+curl -X POST http://localhost:3456/mcp \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "method": "tools/call",
+    "params": {
+      "name": "dify_add_document",
+      "arguments": {
+        "kb_name": "build-log",
+        "name": "openclaw-vision-founding-2026-03.md",
+        "text": "< paste markdown here >",
+        "metadata": { "source": "claude-project", "date": "2026-03-26" }
+      }
+    },
+    "id": 1
+  }'
 ```
 
-Config file search order:
-1. Path in `DIFY_KB_MCP_CONFIG` env var
-2. `./config.toml` (next to the binary)
-3. `$XDG_CONFIG_HOME/dify-kb-mcp/config.toml` (or `~/.config/dify-kb-mcp/config.toml` on Linux/macOS)
+---
+
+## Project
+
+Part of the [Prometheus AGS](https://prometheusags.ai) infrastructure stack.
+Maintained by [@travisjames](https://travisjames.ai).

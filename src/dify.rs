@@ -1,5 +1,7 @@
 //! Async Dify Knowledge Base API client.
 
+#![allow(dead_code)] // fields kept for future use / serialization completeness
+
 use anyhow::{Context, Result};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -11,6 +13,16 @@ pub struct DifyClient {
     client: Client,
     base_url: String,
     api_key: String,
+}
+
+impl Clone for DifyClient {
+    fn clone(&self) -> Self {
+        Self {
+            client: self.client.clone(),
+            base_url: self.base_url.clone(),
+            api_key: self.api_key.clone(),
+        }
+    }
 }
 
 impl DifyClient {
@@ -119,6 +131,34 @@ pub struct SearchRecord {
 pub struct SearchResponse {
     pub query: Option<Value>,
     pub records: Vec<SearchRecord>,
+}
+
+// ─── Write response types ────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreatedDocument {
+    pub document: DocumentInfo,
+    pub batch: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DocumentInfo {
+    pub id: String,
+    pub name: String,
+    pub indexing_status: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreatedSegments {
+    pub data: Vec<SegmentInfo>,
+    pub doc_form: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SegmentInfo {
+    pub id: String,
+    pub content: String,
+    pub status: Option<String>,
 }
 
 // ─── Request types ───────────────────────────────────────────────────────────
@@ -259,4 +299,74 @@ impl DifyClient {
             .await
             .context("failed to parse /retrieve response")
     }
+
+    /// Create a new document in a dataset from raw text.
+    pub async fn create_document_by_text(
+        &self,
+        dataset_id: &str,
+        name: &str,
+        text: &str,
+        metadata: Option<serde_json::Value>,
+    ) -> Result<CreatedDocument> {
+        let url = format!(
+            "{}/v1/datasets/{}/document/create_by_text",
+            self.base_url, dataset_id
+        );
+        let mut body = serde_json::json!({
+            "name": name,
+            "text": text,
+            "indexing_technique": "high_quality",
+            "process_rule": { "mode": "automatic" }
+        });
+        if let Some(meta) = metadata {
+            body["doc_metadata"] = meta;
+        }
+        let resp = self
+            .client
+            .post(&url)
+            .header("Authorization", self.auth_header())
+            .json(&body)
+            .send()
+            .await
+            .context("network error calling /document/create_by_text")?;
+        let resp = self.check_response(resp).await?;
+        resp.json()
+            .await
+            .context("failed to parse create_document response")
+    }
+
+    /// Append one or more segments to an existing document.
+    pub async fn add_segments(
+        &self,
+        dataset_id: &str,
+        document_id: &str,
+        segments: Vec<NewSegment>,
+    ) -> Result<CreatedSegments> {
+        let url = format!(
+            "{}/v1/datasets/{}/documents/{}/segments",
+            self.base_url, dataset_id, document_id
+        );
+        let body = serde_json::json!({ "segments": segments });
+        let resp = self
+            .client
+            .post(&url)
+            .header("Authorization", self.auth_header())
+            .json(&body)
+            .send()
+            .await
+            .context("network error calling /segments POST")?;
+        let resp = self.check_response(resp).await?;
+        resp.json()
+            .await
+            .context("failed to parse add_segments response")
+    }
+}
+
+// ─── Write request helpers ───────────────────────────────────────────────────
+
+#[derive(Debug, Serialize)]
+pub struct NewSegment {
+    pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keywords: Option<Vec<String>>,
 }

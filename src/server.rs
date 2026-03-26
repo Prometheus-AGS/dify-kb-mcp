@@ -1,4 +1,4 @@
-//! MCP ServerHandler implementation — exposes 4 tools over stdio.
+//! MCP ServerHandler implementation — exposes 6 tools over stdio or HTTP+SSE.
 
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use rmcp::{
 use serde_json::{Map, Value, json};
 
 use crate::{config::Config, dify::DifyClient};
+use futures::future::join_all;
 
 // ─── Server struct ────────────────────────────────────────────────────────────
 
@@ -248,6 +249,81 @@ fn tools() -> Vec<Tool> {
             }),
             "Get Document Segments",
         ),
+
+        // ── 5. Add document ──────────────────────────────────────────────────
+        Tool::new(
+            "dify_add_document",
+            "Create a new text document in a Dify knowledge base. Use this to \
+             ingest conversation exports, build logs, content drafts, or any \
+             text artifact into the knowledge base for future retrieval. \
+             Returns the new document ID.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "kb_name": {
+                        "type": "string",
+                        "description": "Name of the target knowledge base"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Document title (e.g. 'openclaw-vision-2026-03.md')"
+                    },
+                    "text": {
+                        "type": "string",
+                        "description": "Full text content to index. Markdown supported."
+                    },
+                    "metadata": {
+                        "type": "object",
+                        "description": "Optional key-value metadata tags (e.g. source, date, domain)"
+                    }
+                },
+                "required": ["kb_name", "name", "text"]
+            })),
+        ).with_annotations(ToolAnnotations::from_raw(
+            Some("Add Document".to_string()),
+            Some(false), // not read-only
+            Some(false), // not destructive
+            Some(false), // not idempotent
+            Some(false),
+        )),
+
+        // ── 6. Add segment ───────────────────────────────────────────────────
+        Tool::new(
+            "dify_add_segment",
+            "Append a new text segment (chunk) to an existing document in a \
+             Dify knowledge base. Use this to incrementally grow a document — \
+             e.g. adding new log entries, conversation turns, or annotations \
+             without re-uploading the whole document.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "kb_name": {
+                        "type": "string",
+                        "description": "Name of the knowledge base"
+                    },
+                    "document_id": {
+                        "type": "string",
+                        "description": "Target document UUID"
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "Text content of the new segment"
+                    },
+                    "keywords": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Optional keyword tags to improve retrieval"
+                    }
+                },
+                "required": ["kb_name", "document_id", "content"]
+            })),
+        ).with_annotations(ToolAnnotations::from_raw(
+            Some("Add Segment".to_string()),
+            Some(false),
+            Some(false),
+            Some(false),
+            Some(false),
+        )),
     ]
 }
 
@@ -364,17 +440,32 @@ impl DifyKbServer {
         }
 
         // Search each KB in parallel
+        let search_futures: Vec<_> = targets
+            .iter()
+            .map(|kb| {
+                let client = Arc::clone(&self.client);
+                let dataset_id = kb.dataset_id.clone();
+                let kb_name = kb.name.clone();
+                let query = query.to_string();
+                let method = method.to_string();
+                async move {
+                    let result = client
+                        .search(&dataset_id, &query, top_k, &method, score_threshold)
+                        .await;
+                    (kb_name, result)
+                }
+            })
+            .collect();
+
+        let raw_results = join_all(search_futures).await;
+
         let mut all_results: Vec<(String, Vec<crate::dify::SearchRecord>)> = Vec::new();
         let mut errors: Vec<String> = Vec::new();
 
-        for kb in &targets {
-            match self
-                .client
-                .search(&kb.dataset_id, query, top_k, method, score_threshold)
-                .await
-            {
-                Ok(resp) => all_results.push((kb.name.clone(), resp.records)),
-                Err(e) => errors.push(format!("'{}': {e}", kb.name)),
+        for (kb_name, result) in raw_results {
+            match result {
+                Ok(resp) => all_results.push((kb_name, resp.records)),
+                Err(e) => errors.push(format!("'{kb_name}': {e}")),
             }
         }
 
@@ -636,6 +727,115 @@ impl DifyKbServer {
 
         ok_text(lines.join("\n"))
     }
+
+    async fn handle_add_document(
+        &self,
+        args: &Map<String, Value>,
+    ) -> Result<CallToolResult, McpError> {
+        let kb_name = match arg_str(args, "kb_name") {
+            Some(n) => n,
+            None => return err_text("Error: 'kb_name' is required."),
+        };
+        let name = match arg_str(args, "name") {
+            Some(n) if !n.trim().is_empty() => n,
+            _ => return err_text("Error: 'name' is required and cannot be empty."),
+        };
+        let text = match arg_str(args, "text") {
+            Some(t) if !t.trim().is_empty() => t,
+            _ => return err_text("Error: 'text' is required and cannot be empty."),
+        };
+        let metadata = args.get("metadata").cloned();
+        let kb = match self.config.find_kb(kb_name) {
+            Some(kb) => kb.clone(),
+            None => {
+                return err_text(format!(
+                    "Error: knowledge base '{kb_name}' not found. Available: {}",
+                    self.config
+                        .knowledge_bases
+                        .iter()
+                        .map(|k| k.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+        };
+
+        match self.client.create_document_by_text(&kb.dataset_id, name, text, metadata).await {
+            Ok(doc) => ok_text(format!(
+                "# Document Created\n\n\
+                 - **Name:** {}\n\
+                 - **Document ID:** `{}`\n\
+                 - **KB:** {kb_name}\n\
+                 - **Batch:** `{}`\n\
+                 - **Status:** {}\n\n\
+                 Use `dify_add_segment` with this document ID to append further content.",
+                doc.document.name,
+                doc.document.id,
+                doc.batch,
+                doc.document.indexing_status.unwrap_or_else(|| "queued".to_string()),
+            )),
+            Err(e) => err_text(format!("Error creating document: {e}")),
+        }
+    }
+
+    async fn handle_add_segment(
+        &self,
+        args: &Map<String, Value>,
+    ) -> Result<CallToolResult, McpError> {
+        let kb_name = match arg_str(args, "kb_name") {
+            Some(n) => n,
+            None => return err_text("Error: 'kb_name' is required."),
+        };
+        let document_id = match arg_str(args, "document_id") {
+            Some(id) => id,
+            None => return err_text("Error: 'document_id' is required."),
+        };
+        let content = match arg_str(args, "content") {
+            Some(c) if !c.trim().is_empty() => c,
+            _ => return err_text("Error: 'content' is required and cannot be empty."),
+        };
+        let keywords: Option<Vec<String>> = args
+            .get("keywords")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            });
+
+        let kb = match self.config.find_kb(kb_name) {
+            Some(kb) => kb.clone(),
+            None => {
+                return err_text(format!(
+                    "Error: knowledge base '{kb_name}' not found. Available: {}",
+                    self.config
+                        .knowledge_bases
+                        .iter()
+                        .map(|k| k.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+        };
+
+        let segment = crate::dify::NewSegment { content: content.to_string(), keywords };
+
+        match self.client.add_segments(&kb.dataset_id, document_id, vec![segment]).await {
+            Ok(result) => {
+                let seg = result.data.first();
+                ok_text(format!(
+                    "# Segment Added\n\n\
+                     - **Segment ID:** `{}`\n\
+                     - **Document ID:** `{document_id}`\n\
+                     - **KB:** {kb_name}\n\
+                     - **Status:** {}",
+                    seg.map(|s| s.id.as_str()).unwrap_or("unknown"),
+                    seg.and_then(|s| s.status.as_deref()).unwrap_or("queued"),
+                ))
+            }
+            Err(e) => err_text(format!("Error adding segment: {e}")),
+        }
+    }
 }
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
@@ -660,9 +860,12 @@ impl ServerHandler for DifyKbServer {
                 env!("CARGO_PKG_VERSION"),
             ))
             .with_instructions(
-                "MCP server for querying Dify knowledge bases. \
-                 Start with dify_list_knowledge_bases to see what's available, \
-                 then use dify_search to find relevant content.",
+                "MCP server for querying and writing Dify knowledge bases. \
+                 READ: Start with dify_list_knowledge_bases to discover available KBs, \
+                 then dify_search to find content, dify_list_documents to browse, \
+                 and dify_get_document_segments to read full document chunks. \
+                 WRITE: Use dify_add_document to ingest new text (conversations, logs, \
+                 articles) and dify_add_segment to append to existing documents.",
             )
     }
 
@@ -686,10 +889,13 @@ impl ServerHandler for DifyKbServer {
             "dify_search"                 => self.handle_search(&args).await,
             "dify_list_documents"         => self.handle_list_documents(&args).await,
             "dify_get_document_segments"  => self.handle_get_document_segments(&args).await,
+            "dify_add_document"           => self.handle_add_document(&args).await,
+            "dify_add_segment"            => self.handle_add_segment(&args).await,
             other => err_text(format!(
                 "Error: unknown tool '{other}'. Available: \
                  dify_list_knowledge_bases, dify_search, \
-                 dify_list_documents, dify_get_document_segments"
+                 dify_list_documents, dify_get_document_segments, \
+                 dify_add_document, dify_add_segment"
             )),
         }
     }

@@ -1,0 +1,38 @@
+services:
+  dify-kb-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: prometheus-ags/dify-kb-mcp:latest
+    container_name: dify-kb-mcp
+    restart: unless-stopped
+
+    ports:
+      - "3456:3456"
+
+    volumes:
+      # Mount your config directory — contains config.toml with real API keys
+      # Create this directory and copy config.toml into it before starting
+      - ./config:/app/config:ro
+
+    environment:
+      # Override base URL or API key without editing config.toml
+      # Uncomment and set these if you prefer env-var injection:
+      # DIFY_BASE_URL: "https://dify-pro.prometheusags.ai"
+      # DIFY_API_KEY: "dataset-xxxx"
+      DIFY_MCP_HOST: "0.0.0.0"
+      DIFY_MCP_PORT: "3456"
+      DIFY_KB_MCP_CONFIG: "/app/config/config.toml"
+
+    # Health check — Docker Desktop shows green when server is accepting requests
+    healthcheck:
+      test: ["CMD", "sh", "-c", "printf 'GET /health HTTP/1.0\r\n\r\n' | nc localhost 3456 | grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+    labels:
+      com.prometheus-ags.project: "dify-kb-mcp"
+      com.prometheus-ags.description: "MCP server for Dify knowledge bases"
+      com.prometheus-ags.transport: "streamable-http"
